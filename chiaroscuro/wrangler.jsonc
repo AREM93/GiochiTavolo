@@ -1,0 +1,12 @@
+{
+  // Configurazione Cloudflare: `npx wrangler deploy` pubblica server e pagine insieme.
+  "name": "chiaroscuro",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "STANZE", "class_name": "Stanza" }]
+  },
+  // Durable Objects con archivio SQLite: inclusi nel piano gratuito.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Stanza"] }]
+}
