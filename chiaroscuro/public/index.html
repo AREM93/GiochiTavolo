@@ -146,19 +146,56 @@ dialog ul { padding-left: 20px; } dialog li { margin-bottom: 6px; }
 </dialog>
 
 <script type="module">
-import { NUM_TAZZE, SOMMA_MAX, COPIE_PER_CIFRA, FASCE, NOMI_FASCE, erroreDisposizione } from "./regole.js";
+import { NUM_TAZZE, SOMMA_MAX, COPIE_PER_CIFRA, FASCE, NOMI_FASCE, erroreDisposizione, statoIniziale, entra, applica, vistaPer } from "./regole.js";
+import { scegliDisposizione, scegliTazza } from "./cpu.js";
+
+/* true = solo partita contro la CPU (versione senza server). */
+const SOLO_CPU = false;
 
 const app = document.getElementById("app");
+// La memoria del browser può mancare (es. pagine incorporate): il gioco funziona lo stesso.
+function leggi(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function salva(k, v) { try { localStorage.setItem(k, v); } catch {} }
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // niente O/0, I/1
 
 const io = {
-  id: localStorage.getItem("cs-id") || (() => { const v = crypto.randomUUID(); localStorage.setItem("cs-id", v); return v; })(),
-  nome: localStorage.getItem("cs-nome") || "",
+  id: leggi("cs-id") || (() => { const v = crypto.randomUUID(); salva("cs-id", v); return v; })(),
+  nome: leggi("cs-nome") || "",
 };
 let codice = (new URLSearchParams(location.search).get("stanza") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 let ws = null, vista = null, avviso = "", tentativi = 0, chiuso = false;
 let scelta = [];          // cubi scelti in fase di disposizione
 let partitaScelta = 0;    // per azzerare la scelta a ogni nuova partita
+let locale = null;        // stato della partita contro la CPU (tutta nel browser)
+
+/* ---------- Partita contro la CPU ---------- */
+const PAUSA_CPU = 900;
+function aggiornaLocale() {
+  vista = vistaPer(locale, 0);
+  vista.avversario.connesso = true;
+  disegna();
+}
+function mossaCpu() {
+  const v = vistaPer(locale, 1);
+  if (v.fase === "disposizione" && !v.io.tazze) applica(locale, 1, { t: "disponi", valori: scegliDisposizione() });
+  else if (v.fase === "gioco" && v.toccaAMe) applica(locale, 1, { t: "gioca", tazza: scegliTazza(v) });
+  else if (v.fase === "fine" && v.avversario.rivincita && !v.io.rivincita) applica(locale, 1, { t: "rivincita" });
+  else return;
+  aggiornaLocale();
+  setTimeout(mossaCpu, PAUSA_CPU);
+}
+function iniziaControCpu() {
+  locale = statoIniziale();
+  entra(locale, "io", io.nome);
+  entra(locale, "cpu", "CPU");
+  applica(locale, 1, { t: "disponi", valori: scegliDisposizione() });
+  aggiornaLocale();
+}
+function applicaLocale(azione) {
+  try { applica(locale, 0, azione); avviso = ""; } catch (e) { avviso = e.message; }
+  aggiornaLocale();
+  setTimeout(mossaCpu, PAUSA_CPU);
+}
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const tazzaHtml = (fascia, extra = "", dentro = "") => `<span class="tazza f${fascia} ${extra}"><span class="bordo"></span><span class="corpo"></span>${dentro}</span>`;
@@ -186,7 +223,7 @@ function connetti() {
     setTimeout(connetti, Math.min(8000, 500 * 2 ** tentativi++));
   };
 }
-const invia = (azione) => ws && ws.readyState === WebSocket.OPEN ? ws.send(JSON.stringify(azione)) : (avviso = "Non connesso, riprova tra un attimo.", disegna());
+const invia = (azione) => locale ? applicaLocale(azione) : ws && ws.readyState === WebSocket.OPEN ? ws.send(JSON.stringify(azione)) : (avviso = "Non connesso, riprova tra un attimo.", disegna());
 
 function entraInStanza(c) {
   codice = c;
@@ -198,8 +235,8 @@ function entraInStanza(c) {
 
 /* ---------- Schermate ---------- */
 function intestazione() {
-  return `<div class="top"><span class="codice">${codice ? "STANZA " + esc(codice) : ""}</span>
-    <button class="link" data-azione="regole">Regole</button></div>`;
+  return `<div class="top"><span class="codice">${locale ? "CONTRO LA CPU" : codice ? "STANZA " + esc(codice) : ""}</span>
+    <span style="display:flex;gap:16px">${locale ? `<button class="link" data-azione="esci">Esci</button>` : ""}<button class="link" data-azione="regole">Regole</button></span></div>`;
 }
 
 function schermataIniziale() {
@@ -209,7 +246,7 @@ function schermataIniziale() {
     <label for="nome">Il tuo nome</label>
     <input id="nome" maxlength="20" autocomplete="nickname" value="${esc(io.nome)}" placeholder="Come ti chiami?">
   </div>
-  <div class="card">
+  ${SOLO_CPU ? "" : `<div class="card">
     ${codice ? `<p>Ti hanno invitato nella stanza <b>${esc(codice)}</b>.</p>
       <button data-azione="entra-invito" style="width:100%">Entra nella stanza</button>`
     : `<button data-azione="crea" style="width:100%">Crea una stanza</button>
@@ -217,7 +254,11 @@ function schermataIniziale() {
       <div class="riga"><input id="codice" maxlength="8" placeholder="CODICE" style="text-transform:uppercase;letter-spacing:.15em">
       <button class="secondario" data-azione="entra-codice" style="flex:0 0 auto">Entra</button></div>`}
     <p class="avviso">${esc(avviso)}</p>
-  </div>
+  </div>`}
+  ${codice && !SOLO_CPU ? "" : `<div class="card">
+    <button ${SOLO_CPU ? "" : 'class="secondario"'} data-azione="cpu" style="width:100%">Allenati contro la CPU</button>
+    ${SOLO_CPU ? `<p class="avviso">${esc(avviso)}</p>` : ""}
+  </div>`}
   <button class="link" data-azione="regole">Come si gioca</button>`;
 }
 
@@ -349,7 +390,7 @@ function schermataGioco() {
 
 function disegna() {
   const focus = document.activeElement?.id;
-  if (!codice || !ws || (!vista && chiuso)) app.innerHTML = schermataIniziale();
+  if (!locale && (!codice || !ws || (!vista && chiuso))) app.innerHTML = schermataIniziale();
   else if (!vista) app.innerHTML = `${intestazione()}<div class="card"><p>Mi collego alla stanza…</p><p class="avviso">${esc(avviso)}</p></div>`;
   else if (vista.fase === "attesa") app.innerHTML = schermataAttesa();
   else if (vista.fase === "disposizione") app.innerHTML = schermataDisposizione();
@@ -361,7 +402,7 @@ function disegna() {
 function leggiNome() {
   const n = document.getElementById("nome")?.value.trim();
   if (!n) { avviso = "Scrivi il tuo nome."; disegna(); return false; }
-  io.nome = n; localStorage.setItem("cs-nome", n); return true;
+  io.nome = n; salva("cs-nome", n); return true;
 }
 
 app.addEventListener("click", async (e) => {
@@ -369,6 +410,8 @@ app.addEventListener("click", async (e) => {
   if (!b || b.disabled) return;
   const az = b.dataset.azione;
   if (az === "regole") return document.getElementById("regole").showModal();
+  if (az === "cpu") { if (leggiNome()) iniziaControCpu(); return; }
+  if (az === "esci") { locale = null; vista = null; avviso = ""; return disegna(); }
   if (az === "crea") {
     if (!leggiNome()) return;
     const c = Array.from(crypto.getRandomValues(new Uint32Array(5)), (x) => ALFABETO[x % ALFABETO.length]).join("");

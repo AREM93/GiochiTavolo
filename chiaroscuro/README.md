@@ -9,6 +9,9 @@ Duello online a due giocatori, ognuno sul suo telefono. Ogni giocatore riempie 7
 - Vince il round il numero più alto; con due numeri uguali il round è nullo. Il primo round lo apre chi vince a testa o croce, poi si alterna.
 - Dopo 7 round vince chi ha vinto più round. Si può chiedere la rivincita, e il punteggio delle partite resta.
 
+## Contro la CPU
+Dalla schermata iniziale, "Allenati contro la CPU" avvia una partita che gira tutta nel browser, senza server. La CPU (`public/cpu.js`) vede solo quello che vedrebbe un giocatore: i colori delle tazze e i numeri già scoperti. Da queste informazioni stima il numero che hai giocato e risponde con la tazza più bassa che probabilmente vince.
+
 ## Come è fatto
 - `public/regole.js`: tutta la logica del gioco in funzioni pure, condivisa tra server e pagina.
 - `public/index.html`: la pagina di gioco.

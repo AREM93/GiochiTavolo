@@ -67,3 +67,20 @@ test("terzo giocatore rifiutato, rientro con lo stesso id", () => {
   assert.throws(() => entra(s, "c", "Cleo"), /piena/);
   assert.equal(entra(s, "b", "Bea"), 1);
 });
+
+import { scegliDisposizione, scegliTazza } from "../public/cpu.js";
+import { erroreDisposizione as err } from "../public/regole.js";
+
+test("la CPU gioca partite valide fino alla fine", () => {
+  for (let k = 0; k < 50; k++) {
+    const s = statoIniziale();
+    entra(s, "a", "A"); entra(s, "c", "CPU");
+    for (const p of [0, 1]) {
+      const d = scegliDisposizione();
+      assert.equal(err(d), null);
+      applica(s, p, { t: "disponi", valori: d });
+    }
+    while (s.fase === "gioco") applica(s, s.turno, { t: "gioca", tazza: scegliTazza(vistaPer(s, s.turno)) });
+    assert.equal(s.fase, "fine");
+  }
+});
