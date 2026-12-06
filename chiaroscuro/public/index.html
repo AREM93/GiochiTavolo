@@ -247,16 +247,20 @@ function schermataIniziale() {
     <input id="nome" maxlength="20" autocomplete="nickname" value="${esc(io.nome)}" placeholder="Come ti chiami?">
   </div>
   ${SOLO_CPU ? "" : `<div class="card">
+    ${codice ? "" : `<h2>Contro un amico, online</h2>`}
     ${codice ? `<p>Ti hanno invitato nella stanza <b>${esc(codice)}</b>.</p>
       <button data-azione="entra-invito" style="width:100%">Entra nella stanza</button>`
-    : `<button data-azione="crea" style="width:100%">Crea una stanza</button>
+    : `<p class="sub" style="margin-bottom:14px">Ognuno sul suo telefono: crea una stanza e manda il link.</p>
+      <button data-azione="crea" style="width:100%">Crea una stanza</button>
       <p class="sub" style="margin:14px 0 8px">oppure entra con un codice</p>
       <div class="riga"><input id="codice" maxlength="8" placeholder="CODICE" style="text-transform:uppercase;letter-spacing:.15em">
       <button class="secondario" data-azione="entra-codice" style="flex:0 0 auto">Entra</button></div>`}
     <p class="avviso">${esc(avviso)}</p>
   </div>`}
   ${codice && !SOLO_CPU ? "" : `<div class="card">
-    <button ${SOLO_CPU ? "" : 'class="secondario"'} data-azione="cpu" style="width:100%">Allenati contro la CPU</button>
+    <h2>Contro la CPU</h2>
+    <p class="sub" style="margin-bottom:14px">Giochi tu contro il computer, da solo. La CPU non vede i tuoi numeri: ragiona solo sui colori delle tazze e sui numeri già scoperti.</p>
+    <button data-azione="cpu" style="width:100%">Gioca contro la CPU</button>
     ${SOLO_CPU ? `<p class="avviso">${esc(avviso)}</p>` : ""}
   </div>`}
   <button class="link" data-azione="regole">Come si gioca</button>`;
