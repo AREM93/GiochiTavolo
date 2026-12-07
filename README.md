@@ -13,3 +13,7 @@ Aprilo nel browser del telefono e passalo di mano in mano.
 - Difficoltà facile o difficile, scelta all'inizio.
 - Ordine di parola casuale, ricambiato a ogni discussione; timer con pausa e pulsante "Termina discussione".
 - Voto con eliminazione, ruolo svelato, tentativo dell'omino bianco, timer di discussione.
+
+## CHIAROSCURO
+
+Duello online a due, ognuno sul proprio telefono: sette tazze dal nero al bianco, cubi numerati con somma massima 30, il numero più alto vince il round. Codice in `chiaroscuro/`, server su Cloudflare Workers (gratuito). Vedi `chiaroscuro/README.md`.
